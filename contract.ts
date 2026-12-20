@@ -4,8 +4,9 @@
 //   every session below it; with several, each must allow a command (the strictest verdict wins). Admins of a place
 //   make and edit one; people and agents read it (agents hold it, which installs the gate on their bash calls).
 // - `BashApproval` (`badlogic.approvals.bash`): the request a person answers in the Inbox: run this command, yes or no.
-// - `Approvals({ session })`: the server's door for one session's worker: the gate asks it for a parked call's
-//   verdict, raising the request the first time (keyed by the call's task, so asking again is safe).
+// - `Approvals({ session })`: the server's door for one session's worker: the gate raises the request itself, as the
+//   session's agents from the parked call (so its card shows under the call in the transcript), then asks this for its
+//   verdict, which follows the request until it settles.
 // - `Decisions({ session })`: the worker's door for the server: the answer for a parked call, which wakes it.
 
 import {
@@ -55,6 +56,9 @@ export const BashApproval = approvalsPlugin.request("bash", {
 	input: obj({ command: CommandText, because: str({ max: 400 }) }),
 	answer: obj({ allow: bool() }),
 	answeredBy: { atLeast: participant },
+	// Raised by the session's worker for the parked call: its card in the conversation, a notice when it settles.
+	raisedBy: "agents",
+	workerRaise: true,
 	title: messages.message("requestTitle"),
 	describe: ({ command }) => `Run: ${command}`,
 	waiting: "Waiting for a person to approve the command",
@@ -78,10 +82,10 @@ export const Approvals = approvalsPlugin.remote("approvals", {
 	admission: obj({}),
 	methods: {
 		/**
-		 * The verdict for the call of task `task` running `command`: raises the approval request the first time and
-		 * follows it until it settles; answers it while it is open, then its outcome.
+		 * The verdict for the call of task `task`, parked on approval request `request` (its session's own): its outcome
+		 * once settled; while open, `open`, and the server follows it and wakes the call when it settles.
 		 */
-		ask: method(obj({ task: TaskNumber, command: CommandText, because: str({ max: 400 }) }), Answer),
+		follow: method(obj({ request: str(), task: TaskNumber }), Answer),
 	},
 });
 

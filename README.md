@@ -2,7 +2,7 @@
 
 A Pi Roam plugin that puts a person between the agent and its bash commands. You write rules; a command the rules
 allow runs at once, one they deny is refused, and one they ask about waits until a person in the session says yes or
-no in their Inbox. The agent's call stays parked meanwhile, also across a restart of the server or the session.
+no, on the request's card under the call in the conversation or in their Inbox. The agent's call stays parked meanwhile, also across a restart of the server or the session.
 
 It is an example of a pattern more than a product: a Durable `beforeTool` gate that parks a tool call, a request
 raised by server code that people answer in the Inbox, and the answer handed back to the parked call.
@@ -44,21 +44,21 @@ agent calls bash ──▶ worker: beforeTool gate (worker.ts)
                        │ rules say deny  ─▶ blocked, with the rule
                        │ rules say ask:
                        │   answer already signalled to this call? ─▶ run or block
-                       │   else Approvals.ask({ task, command })  ───────────────▶ server (server.ts)
-                       │                                                             raiseAsServer(BashApproval,
-                       │                                                               key: the call's task)
-                       │   open ─▶ park the call on the signal                       RequestOutcomeOf(request)
-                       │                                                             open: start the follow job
+                       │   else raise BashApproval as the session's agents, from this call
+                       │     (SessionRequestWrites: its card shows under the call, and in the Inbox)
+                       │   then Approvals.follow({ request, task }) ─────────────▶ server (server.ts)
+                       │                                                             RequestOutcomeOf(request)
+                       │   open ─▶ park the call on the signal                       open: start the follow job
                        ▼                                                                   │
-                 person answers in their Inbox ─────────────────────────────▶ follow job (follow.ts) sees it
+                 a person answers on the card or in the Inbox ──────────────▶ follow job (follow.ts) sees it
                                                                                      │ Decisions.decide({ task, allow })
                  worker (Decisions) ◀────────────────────────────────────────────────┘
-                   durable.signal(task, decision) ─▶ the gate runs again: run or block
+                   open.ready(), then durable.signal(task, decision) ─▶ the gate runs again: run or block
 ```
 
 - **The key is the call.** A gate runs again on every wake (an answer, an install, a reopened harness), so everything
-  it does is keyed by the parked call's Durable task: `raiseAsServer` with that key answers the same request again,
-  and the signal has one key per task.
+  it does is keyed by the parked call's Durable task: raising again from the same call (the same invocation) answers
+  the same request, and the signal has one key per task.
 - **Nothing is lost on a restart.** The follow is a persisted Chord job keyed by the request: after a server restart it
   holds `RequestOutcomeOf` again, which is a value, not an event, so a settlement made while the server was down is
   read at once. And the gate never depends on the signal alone: when its session's worker starts again, it asks the

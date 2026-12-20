@@ -3,8 +3,9 @@
 //
 // The gate decides each call by the rules held (`rules.ts`): allow passes it, deny blocks it with the rule, ask parks
 // it until a person answers. A parked call is asked again on every wake (an answer, an install, a reopened harness),
-// so the gate first reads the answer its task was signalled, then asks the server (`Approvals.ask`, keyed by the task:
-// the request is raised once and a settled one answers at once), and sleeps on the signal only while it is open. A
+// so the gate first reads the answer its task was signalled, then raises the request (from the call: raised once per
+// task, its card under the call) and asks the server for its verdict (`Approvals.follow`: a settled one answers at once),
+// and sleeps on the signal only while it is open. A
 // rules change gives the part again, so a call parked under the old rules is decided by the new ones on its next wake.
 import {
 	allow,
@@ -15,12 +16,13 @@ import {
 	deny,
 	obj,
 	type SessionId,
+	SessionRequestWrites,
 	until,
 	withTicks,
 } from "@earendil-works/p4/v1";
 import { chord, defineSignal, hook, type TaskId, ToolTask, WorkerRuntime } from "@earendil-works/p4/v1/worker";
 import { againAll, againWhen, SessionHarness, thingHarness } from "@earendil-works/p4/v1/worker/harness";
-import { Approvals, Decisions, RulesKind } from "./contract.ts";
+import { Approvals, BashApproval, Decisions, RulesKind } from "./contract.ts";
 import { approvalsPlugin } from "./plugin.ts";
 import { decide, parseRules, type Rules } from "./rules.ts";
 
@@ -36,6 +38,9 @@ export const DECISION = "approval";
 
 /** The tool the gate is on: Durable's bash, the same name in a script's nested calls. */
 const BASH = "bash";
+
+/** Why the request is raised, as its card and the Inbox show it. */
+const WHY = "The agent wants to run a command the bash rules ask about.";
 
 /** The longest command the request shows: a longer one is cut, and says so. */
 const SHOWN_MAX = 19_000;
@@ -93,14 +98,21 @@ export function gate(session: SessionId, rules: readonly Rules[]) {
 			const signalled = await api.readSignal(Decision, DECISION, context);
 			if (signalled?.kind === "value")
 				return signalled.value.allow ? undefined : { block: "A person declined to run this command." };
-			const answer = await chord(
-				async (ctx) =>
-					(await ctx.get(Approvals, { session })).ask(
-						{ task: api.taskId, command: shown(command), because: decision.because },
-						ctx,
-					),
-				context,
-			);
+			// Raised from the parked call, as the session's agents: its card shows under the call in the conversation, and
+			// a wake raising it again (the same task, the same call) answers the same request.
+			const answer = await chord(async (ctx) => {
+				const { request } = await (await ctx.get(SessionRequestWrites, { session })).raise(
+					{
+						type: BashApproval.name,
+						input: { command: shown(command), because: decision.because },
+						why: WHY,
+						origin: { conversation: String(api.conversationId), toolCall: call.id },
+						invocation: String(api.taskId),
+					},
+					ctx,
+				);
+				return (await ctx.get(Approvals, { session })).follow({ request, task: api.taskId }, ctx);
+			}, context);
 			if (answer.kind === "open") return { sleep: { signals: [Decision.key(DECISION)] } };
 			return answer.kind === "allow" ? undefined : { block: answer.why };
 		},

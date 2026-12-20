@@ -101,6 +101,7 @@ it("runs a command the rules ask about once the owner says yes", async () => {
 	const answered = send(session);
 	const request = await asked();
 	assert.equal(existsSync(join(folder, "approved.txt")), false, "parked until answered");
+	assert.equal(await cardIn(session), request, "its card in the conversation, under the parked call");
 	await as(owner, async (ctx) => (await ctx.get(Request, { request })).answer!({ answer: { allow: true } }, ctx));
 	await answered;
 	assert.ok(existsSync(join(folder, "approved.txt")));
@@ -179,6 +180,17 @@ async function mainOf(session: SessionId, ctx: Ctx<P4Principal>) {
 	const agent = await ctx.get(AgentKind.contract, { workspace: session, thing: idOf(AgentKind, row!)! });
 	const main = (await until(agent.main, (key) => key !== null, within("the main conversation", ctx)))!;
 	return ctx.get(AgentConversation, { session, conversation: main });
+}
+
+/** The request of the card placed in `session`'s main conversation: waits for it. */
+function cardIn(session: SessionId) {
+	return as(owner, async (ctx) => {
+		const read = withTicks(await mainOf(session, ctx), "read")!;
+		const card = (view: unknown) =>
+			(view as ConversationView | null)?.entries.find((entry) => entry.kind === "pi.things.request");
+		const view = await until(read.view, (now) => card(now) !== undefined, within("the request's card", ctx));
+		return (card(view)?.data as { request: string }).request;
+	});
 }
 
 /** The approval request the owner is asked to answer: waits for it in their Inbox. */
