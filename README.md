@@ -74,7 +74,7 @@ agent calls bash ──▶ worker: beforeTool gate (worker.ts)
 | `rules.ts` | parsing a rules text and the verdict for a command line (pure) |
 | `contract.ts` | the rules kind, the approval request, the server's and the worker's doors |
 | `worker.ts` | the gate (a harness part of the rules kind) and the door the server wakes a call through |
-| `server.ts` | the rules' value, the request type, `Approvals.ask` |
+| `server.ts` | the rules' value, the request type, `Approvals.follow` |
 | `follow.ts` | the persisted job following a request to its settlement |
 | `answers.ts` | a settled request as a run or a refusal |
 | `rules-settings.tsx`, `web.tsx` | the rules' Settings part, the request's form in the Inbox |
