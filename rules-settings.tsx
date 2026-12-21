@@ -2,7 +2,7 @@
 // stays until the server took it (a refusal leaves it to correct); a change someone else saved shows once nothing
 // typed is unsaved. Lines that are no rule are named under the field, as the gate skips them.
 import { Button, Stack, Text, TextArea } from "@earendil-works/elanor-react";
-import { ErrorLine, type ThingSettingsProps, useAction, useMessages } from "@earendil-works/p4/v1/web";
+import { ErrorLine, type ThingSettingsProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
 import { useState } from "react";
 import type { RulesKind } from "./contract.ts";
 import { messages } from "./messages.ts";

@@ -80,7 +80,7 @@ call"); it needs a Pi Roam with `RequestSettled` (see "Develop").
 
 ## Develop
 
-Pi Roam isn't on npm yet, so `package.json` points `@earendil-works/p4` and its packages at a local release's
+Pi Roam isn't on npm yet, so `package.json` points `@earendil-works/pi-roam` and its packages at a local release's
 tarballs (`file:` paths on the machine this was written on). To build and test it elsewhere, make a local release
 from a Pi Roam checkout that has `RequestSettled` (Pi Roam's `docs/writing-plugins.md` §10), point those paths at
 its `tarballs/`, then:

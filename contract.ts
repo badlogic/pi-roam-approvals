@@ -7,7 +7,7 @@
 //   command, yes or no. Raised by the gate from the call it parks, so its card shows under that call; `notice: false`:
 //   its settlement wakes the parked call (`RequestSettled`) instead of starting a turn.
 
-import { admin, bool, method, obj, opt, participant, str, viewer } from "@earendil-works/p4/v1";
+import { admin, bool, method, obj, opt, participant, str, viewer } from "@earendil-works/pi-roam/v1";
 import { messages } from "./messages.ts";
 import { approvalsPlugin } from "./plugin.ts";
 
