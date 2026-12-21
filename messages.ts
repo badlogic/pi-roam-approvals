@@ -13,6 +13,5 @@ export const messages = approvalsPlugin.messages({
 		problems: (lines: string) => `Not a rule, skipped: line ${lines}`,
 		save: "Save",
 		requestTitle: "Approve a command",
-		requestWaiting: "Waiting for a person to approve the command",
 	},
 });

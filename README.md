@@ -5,7 +5,7 @@ allow runs at once, one they deny is refused, and one they ask about waits until
 no, on the request's card under the call in the conversation or in their Inbox. The agent's call stays parked meanwhile, also across a restart of the server or the session.
 
 It is an example of a pattern more than a product: a Durable `beforeTool` gate that parks a tool call, a request
-raised by server code that people answer in the Inbox, and the answer handed back to the parked call.
+raised from the call it parks, and Things waking the call when a person answers.
 
 ## Rules
 
@@ -43,41 +43,38 @@ agent calls bash ──▶ worker: beforeTool gate (worker.ts)
                        │ rules say allow ─▶ runs
                        │ rules say deny  ─▶ blocked, with the rule
                        │ rules say ask:
-                       │   answer already signalled to this call? ─▶ run or block
-                       │   else raise BashApproval as the session's agents, from this call
-                       │     (SessionRequestWrites: its card shows under the call, and in the Inbox)
-                       │   then Approvals.follow({ request, task }) ─────────────▶ server (server.ts)
-                       │                                                             RequestOutcomeOf(request)
-                       │   open ─▶ park the call on the signal                       open: start the follow job
-                       ▼                                                                   │
-                 a person answers on the card or in the Inbox ──────────────▶ follow job (follow.ts) sees it
-                                                                                     │ Decisions.decide({ task, allow })
-                 worker (Decisions) ◀────────────────────────────────────────────────┘
-                   open.ready(), then durable.signal(task, decision) ─▶ the gate runs again: run or block
+                       │   answered already (RequestSettled in the call's task)? ─▶ run or block
+                       │   else raise BashApproval from this call (raiseAsAgents + withRequestInvocation):
+                       │     its card shows under the call, and in the Inbox
+                       │   park the call on RequestSettled.key(request)
+                       ▼
+                 a person answers on the card or in the Inbox
+                       │
+                 Things (notice: false) wakes the task that raised it: RequestSettled { status, result }
+                       ▼
+                 the gate runs again: run or block
 ```
 
-- **The key is the call.** A gate runs again on every wake (an answer, an install, a reopened harness), so everything
-  it does is keyed by the parked call's Durable task: raising again from the same call (the same invocation) answers
-  the same request, and the signal has one key per task.
-- **Nothing is lost on a restart.** The follow is a persisted Chord job keyed by the request: after a server restart it
-  holds `RequestOutcomeOf` again, which is a value, not an event, so a settlement made while the server was down is
-  read at once. And the gate never depends on the signal alone: when its session's worker starts again, it asks the
-  server, which answers a settled request's outcome.
+- **One request per call.** The gate keeps the request and the command in the call's task (a memo): every wake (the
+  answer, an install, a reopened harness) reads the settlement or raises the same request again. An approval is for
+  the command a person read: a changed command is refused, one too long to show whole is never asked about.
+- **Nothing to keep on the server.** Things delivers the settlement to the parked call itself, once the session's
+  worker is back after a restart; the plugin has no table, job or worker door of its own.
+- **Rules changed while a call waits:** it's decided by the new rules, and its question is withdrawn.
 - **Who answers:** people at Participant or above in the session; the first answer settles it.
 
-`RequestOutcomeOf` (`@earendil-works/p4/v1/server`) is new in Pi Roam and not published yet (see "Develop").
+This is the same plugin as Pi Roam's recipe `docs/recipes/rc-approvals` ("I want a person to approve an agent's tool
+call"); it needs a Pi Roam with `RequestSettled` (see "Develop").
 
 ## Files
 
 | File | What |
 | --- | --- |
 | `rules.ts` | parsing a rules text and the verdict for a command line (pure) |
-| `contract.ts` | the rules kind, the approval request, the server's and the worker's doors |
-| `worker.ts` | the gate (a harness part of the rules kind) and the door the server wakes a call through |
-| `server.ts` | the rules' value, the request type, `Approvals.follow` |
-| `follow.ts` | the persisted job following a request to its settlement |
-| `answers.ts` | a settled request as a run or a refusal |
-| `rules-settings.tsx`, `web.tsx` | the rules' Settings part, the request's form in the Inbox |
+| `contract.ts` | the rules kind and the approval request (`notice: false`) |
+| `worker.ts` | the gate (a harness part of the rules kind) |
+| `server.ts` | the rules' value and the request type |
+| `rules-settings.tsx`, `web.tsx` | the rules' Settings part, the request's form on its card and in the Inbox |
 | `test/rules.test.ts` | the rules |
 | `test/e2e.test.ts` | the gate on a real server with real session workers and a scripted model |
 
@@ -85,7 +82,7 @@ agent calls bash ──▶ worker: beforeTool gate (worker.ts)
 
 Pi Roam isn't on npm yet, so `package.json` points `@earendil-works/p4` and its packages at a local release's
 tarballs (`file:` paths on the machine this was written on). To build and test it elsewhere, make a local release
-from a Pi Roam checkout that has `RequestOutcomeOf` (Pi Roam's `docs/writing-plugins.md` §10), point those paths at
+from a Pi Roam checkout that has `RequestSettled` (Pi Roam's `docs/writing-plugins.md` §10), point those paths at
 its `tarballs/`, then:
 
 ```sh
