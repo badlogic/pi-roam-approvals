@@ -56,9 +56,11 @@ export const BashApproval = approvalsPlugin.request("bash", {
 	input: obj({ command: CommandText, because: str({ max: 400 }) }),
 	answer: obj({ allow: bool() }),
 	answeredBy: { atLeast: participant },
-	// Raised by the session's worker for the parked call: its card in the conversation, a notice when it settles.
+	// Raised by the session's worker for the parked call: its card in the conversation. No notice when it settles: the
+	// parked call learns the answer itself, so a status entry would only start a needless turn.
 	raisedBy: "agents",
 	workerRaise: true,
+	notice: false,
 	title: messages.message("requestTitle"),
 	describe: ({ command }) => `Run: ${command}`,
 	waiting: "Waiting for a person to approve the command",

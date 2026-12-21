@@ -103,8 +103,10 @@ it("runs a command the rules ask about once the owner says yes", async () => {
 	assert.equal(existsSync(join(folder, "approved.txt")), false, "parked until answered");
 	assert.equal(await cardIn(session), request, "its card in the conversation, under the parked call");
 	await as(owner, async (ctx) => (await ctx.get(Request, { request })).answer!({ answer: { allow: true } }, ctx));
-	await answered;
+	const view = await answered;
 	assert.ok(existsSync(join(folder, "approved.txt")));
+	// `notice: false`: the parked call learned the answer itself; no status entry starts another turn.
+	assert.ok(!view.entries.some((entry) => entry.kind === "pi.things.request-status"), "no status entry");
 });
 
 it("refuses a command the rules ask about once the owner declines", async () => {
