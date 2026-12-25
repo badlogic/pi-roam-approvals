@@ -18,6 +18,9 @@ export const RulesText = str({ max: 20_000 });
 export const RulesKind = approvalsPlugin.thing("rules", {
 	version: 1,
 	make: { atLeast: admin },
+	// Whoever may not write the rules may not take them away: without it an agent (Editor of its own session) deletes a
+	// session's rules, and with them the gate on its bash calls.
+	placeAtLeast: admin,
 	state: { rules: str() },
 	methods: {
 		/** Replaces the rules text. */

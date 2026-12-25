@@ -169,13 +169,43 @@ it("refuses a command the rules deny, asking nobody", async () => {
 	assert.equal(await inboxCount(), 0);
 });
 
-/** A session in Home whose model calls bash with `command`, then answers "Done.". */
-async function sessionCalling(command: string): Promise<SessionId> {
-	const provider = await testModelProvider(
-		t,
-		{ workspace: home, by: owner, script: [callAnswer("bash", { command }), "Done."] },
-		context,
+it("keeps a session's own rules from its agent, which is Editor there", async () => {
+	const session = await sessionScripting(
+		callAnswer("codemode", {
+			code: `const rows = await tools.pi__things__workspace__things({ kind: "badlogic__approvals__rules" });
+const { thing } = rows.find((row) => row.from === "here");
+return await tools.pi__things__workspace__remove({ thing });`,
+		}),
 	);
+	await asServer(async (ctx) => {
+		const things = await ctx.get(Things, {});
+		const by = { kind: "person", person: owner.person } as const;
+		await makeThing(
+			things,
+			RulesKind,
+			{ workspace: session, name: "Strict", input: { rules: "otherwise deny" }, by },
+			ctx,
+		);
+	});
+	assert.match(lastToolResult(await send(session)), /asks admin in/);
+	await as(owner, async (ctx) => {
+		const list = await ctx.get(ThingsList, { workspace: session, kind: RulesKind.name, from: "" });
+		const { rows } = await until(list.list, (now) => now.rows.length === 2, within("both rules", ctx));
+		assert.ok(
+			rows.some((row) => row.from === null),
+			"the session's own is still there",
+		);
+	});
+});
+
+/** A session in Home whose model calls bash with `command`, then answers "Done.". */
+function sessionCalling(command: string): Promise<SessionId> {
+	return sessionScripting(callAnswer("bash", { command }));
+}
+
+/** A session in Home whose model gives `first`, then answers "Done.". */
+async function sessionScripting(first: ReturnType<typeof callAnswer>): Promise<SessionId> {
+	const provider = await testModelProvider(t, { workspace: home, by: owner, script: [first, "Done."] }, context);
 	const model = { provider, model: ids.model("faux-1"), thinking: "off" } as const;
 	return asServer(async (ctx) => {
 		const things = await ctx.get(Things, {});

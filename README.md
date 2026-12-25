@@ -32,6 +32,9 @@ otherwise ask
 - `otherwise` says what an unmatched command gets (`ask` without the line).
 - A command the split can't see into (`$(…)`, backticks, `<(…)`) is asked at least.
 - Several rules things (one at Global, one in a project): each must allow a command; the strictest verdict wins.
+- Only an Admin of a place edits, disables, moves or deletes its rules. A session's agents are Editors of their session,
+  so they can't take away rules a person put there.
+- From Pi Roam 1.13 on, a closed place (Inherit things off) gets no rules from above: make its own there.
 
 Rules are a convenience, not a sandbox: `allow find *` also allows `find . -exec rm {} +`, and `allow echo *` a
 redirection into any file. Keep allow patterns narrow.
