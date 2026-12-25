@@ -34,7 +34,8 @@ otherwise ask
 - Several rules things (one at Global, one in a project): each must allow a command; the strictest verdict wins.
 - Only an Admin of a place edits, disables, moves or deletes its rules. A session's agents are Editors of their session,
   so they can't take away rules a person put there.
-- From Pi Roam 1.13 on, a closed place (Inherit things off) gets no rules from above: make its own there.
+- From Pi Roam 1.13 on, a closed place (Inherit things off) gets no rules from above, and its agents run every command:
+  make its own there, or show the ones from above there.
 
 Rules are a convenience, not a sandbox: `allow find *` also allows `find . -exec rm {} +`, and `allow echo *` a
 redirection into any file. Keep allow patterns narrow.
@@ -63,7 +64,11 @@ agent calls bash ──▶ worker: beforeTool gate (worker.ts)
   the command a person read: a changed command is refused, one too long to show whole is never asked about.
 - **Nothing to keep on the server.** Things delivers the settlement to the parked call itself, once the session's
   worker is back after a restart; the plugin has no table, job or worker door of its own.
-- **Rules changed while a call waits:** it's decided by the new rules, and its question is withdrawn.
+- **Rules changed while a call waits:** it's decided by the new rules, and its question is withdrawn if they no longer
+  ask.
+- **Rules gone while a call waits** (disabled, deleted, or its place closed): it waits on for the answer, and only a yes
+  runs it. The gate is installed always, not with the rules: a hook that goes with the rules would let the call it parked
+  run. A new command without rules runs. Turning the plugin itself off takes the gate with it: answer what waits before.
 - **Who answers:** people at Participant or above in the session; the first answer settles it.
 
 This is the same plugin as Pi Roam's recipe `docs/recipes/rc-approvals` ("I want a person to approve an agent's tool
@@ -75,7 +80,7 @@ call"); it needs a Pi Roam with `RequestSettled` (see "Develop").
 | --- | --- |
 | `rules.ts` | parsing a rules text and the verdict for a command line (pure) |
 | `contract.ts` | the rules kind and the approval request (`notice: false`) |
-| `worker.ts` | the gate (a harness part of the rules kind) |
+| `worker.ts` | the gate, installed always, and the rules it decides by (a harness part of the rules kind) |
 | `server.ts` | the rules' value and the request type |
 | `rules-settings.tsx`, `web.tsx` | the rules' Settings part, the request's form on its card and in the Inbox |
 | `test/rules.test.ts` | the rules |
